@@ -1,0 +1,165 @@
+
+// --- CONSTRAINTs ---
+CREATE CONSTRAINT IF NOT EXISTS FOR (c:Customer)  REQUIRE c.customerId  IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (a:Address)   REQUIRE a.addressId   IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (k:Category)  REQUIRE k.categoryId  IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (s:Supplier)  REQUIRE s.supplierId  IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (p:Product)   REQUIRE p.productId   IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (w:Warehouse) REQUIRE w.warehouseId IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (o:Order)     REQUIRE o.orderId     IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (i:OrderItem) REQUIRE i.orderItemId IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (pm:Payment)  REQUIRE pm.paymentId  IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (sh:Shipment) REQUIRE sh.shipmentId IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (r:Review)    REQUIRE r.reviewId    IS UNIQUE;
+CREATE CONSTRAINT IF NOT EXISTS FOR (ct:Contract) REQUIRE ct.contractId IS UNIQUE;
+
+
+// --- NOde---
+
+// --- Customers ---
+LOAD CSV WITH HEADERS FROM 'file:///Customer.csv' AS r
+MERGE (c:Customer {customerId:r.CustomerID})
+  ON CREATE SET c.fullName=r.FullName, c.email=r.Email, c.registrationDate=date(r.RegistrationDate);
+
+// --- Address ---
+LOAD CSV WITH HEADERS FROM 'file:///Address.csv' AS r
+MERGE (a:Address {addressId:r.AddressID})
+  ON CREATE SET a.addressType=r.AddressType, a.line1=r.Line1, a.city=r.City,
+                a.state=r.State, a.postcode=r.Postcode, a.country=r.Country;
+
+// --- Category ---
+LOAD CSV WITH HEADERS FROM 'file:///Category.csv' AS r
+MERGE (k:Category {categoryId:r.CategoryID})
+  ON CREATE SET k.categoryName=r.CategoryName;
+
+// --- Supplier ---
+LOAD CSV WITH HEADERS FROM 'file:///Supplier.csv' AS r
+MERGE (s:Supplier {supplierId:r.SupplierID})
+  ON CREATE SET s.name=r.Name, s.contactEmail=r.ContactEmail,
+                s.phone=r.Phone, s.country=r.Country;
+
+// --- Product ---
+LOAD CSV WITH HEADERS FROM 'file:///Product.csv' AS r
+MERGE (p:Product {productId:r.ProductID})
+  ON CREATE SET p.name=r.Name, p.sku=r.SKU, p.price=toFloat(r.Price),
+                p.active=toBoolean(r.Active);
+
+// --- Warehouse ---
+LOAD CSV WITH HEADERS FROM 'file:///Warehouse.csv' AS r
+MERGE (w:Warehouse {warehouseId:r.WarehouseID})
+  ON CREATE SET w.name=r.Name, w.location=r.Location, w.capacity=toInteger(r.Capacity);
+
+// --- Order ---
+LOAD CSV WITH HEADERS FROM 'file:///Order.csv' AS r
+MERGE (o:Order {orderId:r.OrderID})
+  ON CREATE SET o.orderDate=date(r.OrderDate), o.status=r.Status,
+                o.totalAmount=toFloat(r.TotalAmount);
+
+// --- OrderItem ---
+LOAD CSV WITH HEADERS FROM 'file:///OrderItem.csv' AS r
+MERGE (i:OrderItem {orderItemId:r.OrderItemID})
+  ON CREATE SET i.quantity=toInteger(r.Quantity), i.unitPrice=toFloat(r.UnitPrice),
+                i.discount=CASE WHEN r.Discount = '' THEN 0.0 ELSE toFloat(r.Discount) END;
+
+// --- Payment ---
+LOAD CSV WITH HEADERS FROM 'file:///Payment.csv' AS r
+MERGE (pm:Payment {paymentId:r.PaymentID})
+  ON CREATE SET pm.method=r.Method, pm.amount=toFloat(r.Amount), pm.status=r.Status,
+                pm.paymentDate=date(r.PaymentDate), pm.reference=r.Reference;
+
+// --- Shipment ---
+LOAD CSV WITH HEADERS FROM 'file:///Shipment.csv' AS r
+MERGE (sh:Shipment {shipmentId:r.ShipmentID})
+  ON CREATE SET sh.carrier=r.Carrier, sh.trackingNumber=r.TrackingNumber,
+                sh.shipmentDate=date(r.ShipmentDate),
+                sh.deliveryDate=CASE WHEN r.DeliveryDate = '' THEN NULL ELSE date(r.DeliveryDate) END,
+                sh.status=r.Status;
+
+// --- Review ---
+LOAD CSV WITH HEADERS FROM 'file:///Review.csv' AS r
+MERGE (rv:Review {reviewId:r.ReviewID})
+  ON CREATE SET rv.rating=toInteger(r.Rating), rv.comment=r.Comment,
+                rv.reviewDate=date(r.ReviewDate);
+
+// --- Contract ---
+LOAD CSV WITH HEADERS FROM 'file:///Contract.csv' AS r
+MERGE (ct:Contract {contractId:r.ContractID})
+  ON CREATE SET ct.startDate=date(r.StartDate), ct.endDate=date(r.EndDate),
+                ct.unitCost=toFloat(r.UnitCost),
+                ct.leadTimeDays=toInteger(r.LeadTimeDays), ct.status=r.Status;
+
+// --- Relationship ---
+
+// --- Customer → Address ---
+LOAD CSV WITH HEADERS FROM 'file:///Address.csv' AS r
+MATCH (c:Customer {customerId:r.CustomerID}),(a:Address {addressId:r.AddressID})
+MERGE (c)-[:HAS_ADDRESS]->(a);
+
+// --- Category hierarchy ---
+LOAD CSV WITH HEADERS FROM 'file:///Category.csv' AS r
+MATCH (parent:Category {categoryId:r.ParentCategoryID}),(child:Category {categoryId:r.CategoryID})
+WHERE r.ParentCategoryID IS NOT NULL AND r.ParentCategoryID <> ''
+MERGE (parent)-[:HAS_CHILD]->(child);
+
+// --- Product → Category & Supplier ---
+LOAD CSV WITH HEADERS FROM 'file:///Product.csv' AS r
+MATCH (p:Product {productId:r.ProductID}),
+      (k:Category {categoryId:r.CategoryID}),
+      (s:Supplier {supplierId:r.SupplierID})
+MERGE (p)-[:BELONGS_TO]->(k)
+MERGE (p)-[:SUPPLIED_BY]->(s);
+
+// --- Supplier contracts covering Products ---
+LOAD CSV WITH HEADERS FROM 'file:///Contract.csv' AS r
+MATCH (ct:Contract {contractId:r.ContractID}),
+      (s:Supplier {supplierId:r.SupplierID}),
+      (p:Product {productId:r.ProductID})
+MERGE (s)-[:HAS_CONTRACT]->(ct)
+MERGE (ct)-[:COVERS]->(p);
+
+// --- Product stored in Warehouse ---
+LOAD CSV WITH HEADERS FROM 'file:///Inventory.csv' AS r
+MATCH (w:Warehouse {warehouseId:r.WarehouseID}),
+      (p:Product {productId:r.ProductID})
+MERGE (p)-[st:STORED_IN]->(w)
+  ON CREATE SET st.stockQuantity=toInteger(r.StockQuantity),
+                st.reorderLevel=toInteger(r.ReorderLevel),
+                st.safetyStock=toInteger(r.SafetyStock);
+
+// --- Customer placed Order; Order billed/shipped to Address ---
+LOAD CSV WITH HEADERS FROM 'file:///Order.csv' AS r
+MATCH (c:Customer {customerId:r.CustomerID}),
+      (o:Order {orderId:r.OrderID}),
+      (ba:Address {addressId:r.BillingAddressID}),
+      (sa:Address {addressId:r.ShippingAddressID})
+MERGE (c)-[:PLACED]->(o)
+MERGE (o)-[:BILL_TO]->(ba)
+MERGE (o)-[:SHIP_TO]->(sa);
+
+// --- Order contains OrderItems ---
+LOAD CSV WITH HEADERS FROM 'file:///OrderItem.csv' AS r
+MATCH (o:Order {orderId:r.OrderID}),
+      (i:OrderItem {orderItemId:r.OrderItemID}),
+      (p:Product {productId:r.ProductID})
+MERGE (o)-[:CONTAINS]->(i)
+MERGE (i)-[:REFERS_TO]->(p);
+
+// --- Order has Payment ---
+LOAD CSV WITH HEADERS FROM 'file:///Payment.csv' AS r
+MATCH (o:Order {orderId:r.OrderID}),
+      (pm:Payment {paymentId:r.PaymentID})
+MERGE (o)-[:HAS_PAYMENT]->(pm);
+
+// --- Order has Shipment ---
+LOAD CSV WITH HEADERS FROM 'file:///Shipment.csv' AS r
+MATCH (o:Order {orderId:r.OrderID}),
+      (sh:Shipment {shipmentId:r.ShipmentID})
+MERGE (o)-[:HAS_SHIPMENT]->(sh);
+
+// --- Customer wrote Review about Product ---
+LOAD CSV WITH HEADERS FROM 'file:///Review.csv' AS r
+MATCH (c:Customer {customerId:r.CustomerID}),
+      (p:Product {productId:r.ProductID}),
+      (rv:Review {reviewId:r.ReviewID})
+MERGE (c)-[:WROTE]->(rv)
+MERGE (rv)-[:ABOUT]->(p);

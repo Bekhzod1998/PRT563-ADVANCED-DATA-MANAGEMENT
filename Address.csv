@@ -1,0 +1,13 @@
+AddressID,CustomerID,AddressType,Line1,City,State,Postcode,Country
+A001,C001,Billing,12 George St,Sydney,NSW,2000,Australia
+A002,C001,Shipping,12 George St,Sydney,NSW,2000,Australia
+A003,C002,Billing,88 Queen St,Melbourne,VIC,3000,Australia
+A004,C002,Shipping,22 Collins Ave,Melbourne,VIC,3000,Australia
+A005,C003,Billing,15 King St,Sydney,NSW,2000,Australia
+A006,C003,Shipping,15 King St,Sydney,NSW,2000,Australia
+A007,C004,Billing,7 Wharf Rd,Brisbane,QLD,4000,Australia
+A008,C004,Shipping,7 Wharf Rd,Brisbane,QLD,4000,Australia
+A009,C005,Billing,101 Murray St,Perth,WA,6000,Australia
+A010,C005,Shipping,101 Murray St,Perth,WA,6000,Australia
+A011,C006,Billing,9 North Tce,Adelaide,SA,5000,Australia
+A012,C006,Shipping,9 North Tce,Adelaide,SA,5000,Australia

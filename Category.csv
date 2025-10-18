@@ -1,0 +1,5 @@
+CategoryID,CategoryName,ParentCategoryID
+CT001,Laptops,
+CT002,Audio,
+CT003,Accessories,
+CT004,Cables,CT003

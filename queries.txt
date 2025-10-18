@@ -1,0 +1,100 @@
+// Query 1  Total spend per customer (lifetime value)
+MATCH (c:Customer)-[:PLACED]->(o:Order)-[:CONTAINS]->(i:OrderItem)
+WITH c, o, sum(i.quantity * (i.unitPrice * (1-COALESCE(i.discount,0)))) AS orderRevenue
+RETURN
+  c.customerId      AS customerId,
+  c.fullName        AS customerName,
+  count(DISTINCT o) AS orders,
+  round(sum(orderRevenue),2)    AS lifetimeSpend,
+  round(avg(orderRevenue),2)    AS avgOrderValue
+ORDER BY lifetimeSpend DESC;
+
+
+// Query 2 Top products by revenue (with category & supplier)
+MATCH (p:Product)<-[:REFERS_TO]-(i:OrderItem)<-[:CONTAINS]-(o:Order)
+OPTIONAL MATCH (p)-[:BELONGS_TO]->(cat:Category)
+OPTIONAL MATCH (p)-[:SUPPLIED_BY]->(sup:Supplier)
+WITH p, cat, sup,
+     sum(i.quantity * (i.unitPrice * (1 - coalesce(i.discount,0)))) AS revenue
+ORDER BY revenue DESC
+LIMIT $topN
+RETURN
+  p.productId  AS productId,
+  p.name       AS productName,
+  cat.categoryName AS category,
+  sup.name     AS supplier,
+  round(revenue,2) AS revenue;
+
+// Query 3
+WITH 5 AS slaDays
+MATCH (o:Order)-[:HAS_SHIPMENT]->(sh:Shipment)
+WHERE sh.deliveryDate IS NOT NULL
+WITH sh, slaDays, duration.inDays(sh.shipmentDate, sh.deliveryDate).days AS days
+RETURN sh.carrier AS carrier,
+       round(avg(days),2) AS avgDays,
+       round(100.0 * avg(CASE WHEN days <= slaDays THEN 1.0 ELSE 0.0 END),1) AS onTimePct,
+       count(*) AS deliveries
+ORDER BY onTimePct DESC, avgDays ASC;
+
+// Query 4
+// Supplier performance dashboard
+MATCH (sup:Supplier)
+
+// --- products supplied
+CALL {
+  WITH sup
+  OPTIONAL MATCH (sup)<-[:SUPPLIED_BY]-(p:Product)
+  RETURN count(DISTINCT p) AS products
+}
+
+// --- category coverage (and a small sample of names)
+CALL {
+  WITH sup
+  OPTIONAL MATCH (sup)<-[:SUPPLIED_BY]-(p:Product)-[:BELONGS_TO]->(cat:Category)
+  RETURN count(DISTINCT cat) AS categories,
+         collect(DISTINCT cat.categoryName)[0..3] AS categoriesSample
+}
+
+// --- inventory footprint (units and value)
+CALL {
+  WITH sup
+  OPTIONAL MATCH (sup)<-[:SUPPLIED_BY]-(p:Product)-[st:STORED_IN]->(:Warehouse)
+  RETURN
+    coalesce(sum(st.stockQuantity), 0)                        AS units,
+    coalesce(sum(st.stockQuantity * p.price), 0.0)            AS stockValue
+}
+
+// --- commercial impact (revenue, orders, customers)
+CALL {
+  WITH sup
+  OPTIONAL MATCH (sup)<-[:SUPPLIED_BY]-(p:Product)
+        <-[:REFERS_TO]- (i:OrderItem) <-[:CONTAINS]- (o:Order) <-[:PLACED]- (c:Customer)
+  RETURN
+    coalesce(sum(i.quantity * (i.unitPrice * (1 - coalesce(i.discount,0)))), 0.0) AS revenue,
+    count(DISTINCT o) AS orders,
+    count(DISTINCT c) AS customers
+}
+
+// --- contract summary
+CALL {
+  WITH sup
+  OPTIONAL MATCH (sup)-[:HAS_CONTRACT]->(ct:Contract)
+  RETURN
+    count(ct)                       AS contracts,
+    round(avg(ct.leadTimeDays), 1)  AS avgLeadDays
+}
+
+RETURN
+  sup.supplierId                       AS supplierId,
+  sup.name                             AS supplier,
+  products,
+  categories,
+  categoriesSample,
+  orders,
+  customers,
+  round(revenue, 2)                    AS revenue,
+  units,
+  round(stockValue, 2)                 AS stockValue,
+  contracts,
+  avgLeadDays
+ORDER BY revenue DESC, stockValue DESC, products DESC;

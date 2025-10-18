@@ -1,0 +1,5 @@
+ReviewID,CustomerID,ProductID,Rating,Comment,ReviewDate
+R001,C001,P001,5,Amazing laptop,2025-08-10
+R002,C002,P003,4,Great sound,2025-08-08
+R003,C005,P002,5,Excellent for work,2025-09-10
+R004,C006,P007,4,Fits well,2025-09-15

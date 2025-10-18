@@ -1,0 +1,7 @@
+CustomerID,FullName,Email,RegistrationDate
+C001,John Doe,john.doe@example.com,2024-01-10
+C002,Jane Smith,jane.smith@example.com,2024-02-05
+C003,Ali Inoyatov,ali.inoyatov@example.com,2024-03-12
+C004,Emily Zhang,emily.zhang@example.com,2024-04-22
+C005,Carlos Diaz,carlos.diaz@example.com,2024-06-03
+C006,Aisha Khan,aisha.khan@example.com,2024-07-15

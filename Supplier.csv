@@ -1,0 +1,4 @@
+SupplierID,Name,ContactEmail,Phone,Country
+S001,TechSupply AU,contact@techsupply.au,+61-2-5555-1000,Australia
+S002,SoundWorks Pty,sales@soundworks.au,+61-3-5555-2000,Australia
+S003,GizmoGlobal,hello@gizmoglobal.com,+65-555-3000,Singapore
